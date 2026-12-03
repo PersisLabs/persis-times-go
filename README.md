@@ -31,7 +31,7 @@ go get github.com/PersisLabs/persis-times-go
 import pt "github.com/PersisLabs/persis-times-go"
 ```
 
-Butuh **Go 1.26** atau lebih baru.
+Butuh **Go 1.26** atau lebih baru. Dokumentasi API: [pkg.go.dev](https://pkg.go.dev/github.com/PersisLabs/persis-times-go).
 
 ## Akurasi: identik dengan versi Dart
 

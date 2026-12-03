@@ -5,7 +5,9 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 
 ## [Unreleased]
 
-Rilis pertama (direncanakan v0.1.0). Port Go 1:1 dari library Dart [`persis_times`](https://pub.dev/packages/persis_times)
+## [0.1.0] - 2026-12-03
+
+Rilis pertama. Port Go 1:1 dari library Dart [`persis_times`](https://pub.dev/packages/persis_times)
 v1.0.47, mesin hisab aplikasi PERSIS TIMES (Dewan Hisab dan Rukyat PP Persatuan Islam), lewat port TypeScript, PHP,
 dan Java.
 
@@ -48,4 +50,5 @@ Dart sengaja dipertahankan demi paritas dan ditandai `// CATATAN:` di kode sumbe
 - Untuk gerhana Matahari non-sentral, nilai `Lebar` jalur bisa sangat besar dan tak bermakna (bayangan tidak mengenai
   Bumi); perlakukan nilai di atas ±1e5 km sebagai tidak terdefinisi.
 
-[Unreleased]: https://github.com/PersisLabs/persis-times-go/commits/main
+[Unreleased]: https://github.com/PersisLabs/persis-times-go/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/PersisLabs/persis-times-go/releases/tag/v0.1.0
