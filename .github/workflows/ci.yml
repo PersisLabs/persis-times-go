@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (Go ${{ matrix.go }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Minimum Go 1.26. amd64 dan arm64: di arm64 compiler Go boleh memakai FMA, jadi paritas diuji di keduanya.
+        go: ["1.26", "1.27"]
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ matrix.go }}
+      - name: Unduh fixture paritas (versi + sha256 dipin di testdata/fixtures.lock.json)
+        run: go run ./scripts/fetch-fixtures
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go vet ./...
+      - name: Uji paritas
+        run: go test -count=1 ./...
