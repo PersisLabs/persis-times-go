@@ -106,10 +106,13 @@ supaya hasil identik. Jangan memperbaiki bug Dart; pertahankan dan pindahkan kom
   (~1e8°) → `float64(360.98564736629 * (jd - 2451545.0))` dengan komentar `// CATATAN Go: cegah FMA`. Bila uji gagal
   tipis (~1e-8) hanya di arm64/jd jauh dari J2000, cari pola ini.
 - **Menemukan FMA penyebab kegagalan** (arm64): pertama pastikan FMA biang keladinya —
-  `go test -gcflags=all=-d=fmahash=n -run TestX .` (semua FMA dimatikan) harus lolos. Lalu persempit dengan sufiks
-  hash: `-d=fmahash=0`, `=1`, `=01`, ... sampai satu titik; `-d=fmahash=v<sufiks>` mencetak `file.go:baris`. Bungkus
-  perkalian di baris itu dengan `float64(...)` dan beri `// CATATAN Go: cegah FMA`. Contoh: GMST, bujur rata-rata Bulan
-  `w` di `moon_longitude.go`.
+  `go test -gcflags=all=-d=fmahash=n -run TestX .` (semua FMA dimatikan) harus lolos. **Sufiks hash MENYALAKAN FMA
+  hanya di titik yang hash-nya cocok** (sisanya dimatikan), jadi cari sufiks yang uji-nya **masih gagal**: mulai dari
+  `0` / `1`, lalu tambahkan bit di depan (`00`/`10`, ...) selama gagal, sampai satu titik.
+  `-d=fmahash=v<sufiks>` mencetak `fmahash triggered file.go:baris:kolom`. (Sufiks yang membuat uji lolos tidak berarti
+  apa-apa: titik penyebabnya hanya tidak ikut dinyalakan.) Bungkus perkalian di titik itu dengan `float64(...)` dan beri
+  `// CATATAN Go: cegah FMA`. Contoh: GMST, bujur rata-rata Bulan `w` dan fase suku utama `l001` di
+  `moon_longitude.go`.
 - **libm Go ≠ fdlibm Java** di beberapa argumen (mis. `math.Cos(π/2)`, `math.Atan` argumen sangat besar) beda beberapa
   ULP. Bila itu membalik cabang (argumen `acos` keluar [-1, 1], hasil null vs angka), pakai reduksi argumen ala fdlibm
   seperti `arah_kiblat_trig.go`, hanya di titik yang sensitif.

@@ -74,11 +74,14 @@ func (ml *MoonLongitude) MoonGeocentricLongitude(jd, deltaT float64, opt string)
 
 	l001sum := 0.0
 	for aa := 0; aa < 1000; aa++ {
+		// CATATAN Go: cegah FMA (arm64) pada fase l1 + l2·t1 (l2 suku utama ~8400 rad/abad). Selisih 1 ULP menggeser
+		// Dm Kastner ±1,7e-9 sehingga digit ke-8 kolom CSV berubah (ks.hitung Makkah Syawal 1447, extras).
+		// Ditemukan dengan bisection -gcflags=-d=fmahash (sufiks yang MENYALAKAN FMA hanya di titik itu masih gagal).
 		l001sum +=
 			tb.l001[aa][0] *
 				math.Sin(
 					tb.l001[aa][1]+
-						tb.l001[aa][2]*t1+
+						float64(tb.l001[aa][2]*t1)+
 						tb.l001[aa][3]*t2+
 						tb.l001[aa][4]*t3+
 						tb.l001[aa][5]*t4,
