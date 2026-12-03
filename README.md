@@ -20,6 +20,7 @@ Port bahasa lain:
 - JavaScript/TypeScript [`@persislabs/persis-times`](https://github.com/PersisLabs/falak-libs/tree/main/packages/persis-times)
 - PHP [`persislabs/persis-times`](https://github.com/PersisLabs/persis-times-php)
 - Java/Kotlin [`io.github.persislabs:persis-times`](https://github.com/PersisLabs/persis-times-java)
+- Rust [`persis-times`](https://github.com/PersisLabs/persis-times-rust)
 
 ## Instalasi
 
