@@ -305,7 +305,9 @@ func (ml *MoonLongitude) MoonGeocentricLongitude(jd, deltaT float64, opt string)
 	w2 := -0.0000331895204255009
 	w3 := 3.11024944910606e-08
 	w4 := -2.03282376489228e-10
-	w := w0 + w1*t1 + w2*t2 + w3*t3 + w4*t4
+	// CATATAN Go: cegah FMA (arm64). w1*t1 besar (~8400·t rad), selisih 1 ULP terbawa ke elemen Besselian dan membesar
+	// di kontak gerhana dekat tepi Bumi (lonP4 solarEclipseGlobal 8/1449). Ditemukan dengan -gcflags=-d=fmahash.
+	w := w0 + float64(w1*t1) + float64(w2*t2) + float64(w3*t3) + float64(w4*t4)
 
 	// Presesi
 	p1 := 5029.0966 - 0.29965
