@@ -41,6 +41,15 @@ supaya hasil identik. Jangan memperbaiki bug Dart; pertahankan dan pindahkan kom
   Harness menormalisasi struct lewat tag json.
 - Nilai nol harus bisa dipakai bila Java constructor-nya kosong (`var sf persistimes.SunFunction`). Bila constructor
   Java melakukan kerja (cache, parameter), sediakan `NewFoo(...)`.
+- **Class Java bercache** (field mutable yang menyimpan hasil terakhir, mis. `SunFunction`, `MoonCalculator`) → method
+  dengan receiver pointer (`func (s *SunFunction) ...`); nilai nol tetap siap pakai, field bertipe nilai
+  (`Sn SunFunction`) tetap boleh. Tulis di godoc bahwa satu nilai tidak aman dipakai bersamaan dari beberapa goroutine.
+  Pemakai: simpan class bercache sebagai field/variabel lalu panggil lewat alamatnya (`s.Sn.Foo()` bekerja karena
+  field addressable).
+- **Tabel data** dimuat malas: `var fooTables = sync.OnceValue(func() *fooData { ... dataTable(...) ... })`, jangan di
+  inisialisasi paket.
+- **API nyaman Java 0.2.0** (Ihtiyath, jadwal bertipe): builder Java → struct literal Go (`Ihtiyath{Subuh: 2}`);
+  `LocalDate` → `time.Time`.
 - Identifier tak-ekspor tingkat paket yang sudah ada (jangan dibuat ulang): lihat `dart.go`, `mathx.go`
   (`floor`, `abs`), `julian_day.go` (`hijriEpoch`, `cleanOpt`, ...), `math_function.go` (`pick`, `interp5Core`).
 
@@ -93,6 +102,9 @@ supaya hasil identik. Jangan memperbaiki bug Dart; pertahankan dan pindahkan kom
   bila ragu, pecah ke variabel `float64`.
 - Di arm64 Go boleh menggabungkan `x*y + z` menjadi FMA (beda ≤ 1 ULP). Toleransi relatif 1e-9 menampungnya; jangan
   menambahkan konversi `float64(...)` hanya untuk mencegah FMA kecuali ada fixture yang gagal karenanya.
+  Pengecualian yang sudah terbukti: suku besar sebelum di-mod, mis. GMST `280.46061837 + 360.98564736629*(jd-2451545)`
+  (~1e8°) → `float64(360.98564736629 * (jd - 2451545.0))` dengan komentar `// CATATAN Go: cegah FMA`. Bila uji gagal
+  tipis (~1e-8) hanya di arm64/jd jauh dari J2000, cari pola ini.
 
 ## String
 
