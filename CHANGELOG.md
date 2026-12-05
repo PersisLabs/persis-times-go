@@ -5,6 +5,32 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), ve
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
+Perilaku bawaan **tidak berubah** (tetap identik dengan Dart `persis_times` 1.0.47; fixture paritas tidak berubah).
+Ditambahkan opsi koreksi opt-in ([#4](https://github.com/PersisLabs/persis-times-go/issues/4)), port dari
+`@persislabs/persis-times` 0.2.0–0.3.0 ([falak-libs#21](https://github.com/PersisLabs/falak-libs/issues/21),
+[#22](https://github.com/PersisLabs/falak-libs/issues/22)).
+
+### Ditambahkan
+
+- `DynamicalTimeSetModel(DeltaTModelKoreksi)`: ΔT memakai koefisien Espenak–Meeus NASA yang benar dan observasi IERS
+  1973–2027 (disambung bertahap ke polinom sampai 2050). Berlaku untuk seluruh paket, termasuk kalender, hisab, dan
+  gerhana, dan global untuk proses (aman dibaca lintas goroutine). Versi Dart salah ketik di empat rentang
+  (1800–1860, 1860–1900, 1900–1920, 1986–2005), sehingga ΔT 1800–1860 bernilai hingga −70.000 detik. Inilah penyebab
+  panjang bulan tidak wajar di 1246–1276 H; dengan model koreksi semua bulan di rentang itu bernilai 29–30 hari. Juga
+  `DynamicalTimeModel()` dan `DynamicalTime.DeltaTKoreksi(jd)`.
+- `PrayerMethodIslamicSocietyNorthAmerica15`: ISNA dengan sudut ketetapannya, −15°/−15°. Tidak masuk
+  `PrayerMethodPredefined`.
+- `HisabAwalBulanService.HitungDengan(..., koreksiTrue)`: `MoonGeo.LongitudeTrue`/`LatitudeTrue` berisi nilai
+  geometris tanpa nutasi, bukan nilai apparent.
+- `ArahKiblat.JarakQiblatSphericalRataRata(gLon, gLat, radiusKm)` dan konstanta `ArahKiblatRRataRataKm`
+  (6.371,0088 km).
+- `ArahKiblat.RashdulQiblatBulanDengan(tahun, tmZn, koreksi)` dan
+  `QiblaService.GetRashdulBulanRangeDengan(..., koreksi)`: rashdul kiblat Bulan pada kulminasi atas. Versi Dart
+  (bawaan, tidak berubah) menghitung `jdTransit` 0,5 hari terlalu awal, sehingga waktu dan deklinasinya milik
+  kulminasi bawah (sudut waktu Bulan di Makkah ±180°).
+
 ## [0.1.0] - 2026-12-03
 
 Rilis pertama. Port Go 1:1 dari library Dart [`persis_times`](https://pub.dev/packages/persis_times)

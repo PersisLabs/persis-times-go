@@ -1,11 +1,48 @@
 package persistimes
 
+import (
+	"math"
+	"sync/atomic"
+)
+
 // DynamicalTime: ΔT (selisih TD − UT) menurut polinom Espenak–Meeus (port DynamicalTime Dart).
-// Nilai nol siap dipakai.
+// Nilai nol siap dipakai. Model ΔT dipilih untuk seluruh paket lewat DynamicalTimeSetModel.
 type DynamicalTime struct{}
+
+// DeltaTModel: model ΔT.
+//   - DeltaTModelPersis (bawaan): identik dengan Dart persis_times 1.0.47, termasuk salah ketik koefisiennya.
+//   - DeltaTModelKoreksi: polinom Espenak–Meeus dengan koefisien NASA yang benar, ditambah observasi IERS 1973–2027.
+type DeltaTModel string
+
+const (
+	DeltaTModelPersis  DeltaTModel = "persis"
+	DeltaTModelKoreksi DeltaTModel = "koreksi"
+)
+
+// dynamicalTimeKoreksi: true bila model aktif = DeltaTModelKoreksi (atomic agar aman dibaca lintas goroutine).
+var dynamicalTimeKoreksi atomic.Bool
+
+// DynamicalTimeSetModel: pilih model ΔT untuk seluruh paket (dipakai juga di dalam kalender, hisab, dan gerhana).
+// Bawaan DeltaTModelPersis = identik dengan aplikasi PERSIS TIMES. DeltaTModelKoreksi = koefisien NASA yang benar +
+// IERS. Pengaturan ini global untuk proses: ubah sebelum perhitungan dimulai, bukan di tengah perhitungan paralel.
+// Nilai selain DeltaTModelKoreksi dianggap DeltaTModelPersis.
+func DynamicalTimeSetModel(model DeltaTModel) {
+	dynamicalTimeKoreksi.Store(model == DeltaTModelKoreksi)
+}
+
+// DynamicalTimeModel: model ΔT yang sedang aktif.
+func DynamicalTimeModel() DeltaTModel {
+	if dynamicalTimeKoreksi.Load() {
+		return DeltaTModelKoreksi
+	}
+	return DeltaTModelPersis
+}
 
 // DeltaT: ΔT (detik) dengan koreksi percepatan pasang-surut di luar 1955–2005.
 func (DynamicalTime) DeltaT(jd float64) float64 {
+	if dynamicalTimeKoreksi.Load() {
+		return deltaTKoreksi(jd, true)
+	}
 	dY, dltT := deltaTPolynomial(jd)
 	if dY < 1955 || dY > 2005 {
 		diff := dY - 1955
@@ -16,8 +53,16 @@ func (DynamicalTime) DeltaT(jd float64) float64 {
 
 // DeltaT2: ΔT (detik) tanpa koreksi percepatan pasang-surut.
 func (DynamicalTime) DeltaT2(jd float64) float64 {
+	if dynamicalTimeKoreksi.Load() {
+		return deltaTKoreksi(jd, false)
+	}
 	_, dltT := deltaTPolynomial(jd)
 	return dltT
+}
+
+// DeltaTKoreksi: ΔT (detik) model DeltaTModelKoreksi (dengan koreksi pasang-surut), tanpa mengubah model aktif.
+func (DynamicalTime) DeltaTKoreksi(jd float64) float64 {
+	return deltaTKoreksi(jd, true)
 }
 
 // Jde: JD + ΔT (detik). Default Dart: deltaT 0.
@@ -134,4 +179,92 @@ func deltaTPolynomial(jd float64) (dY, dltT float64) {
 		dltT = 0.0
 	}
 	return dY, dltT
+}
+
+// deltaTPolynomialKoreksi: polinom Espenak–Meeus (NASA, https://eclipse.gsfc.nasa.gov/SEhelp/deltatpoly2004.html)
+// dengan koefisien benar. Versi Dart salah ketik di 1800–1860 (suku t⁶ ×10), 1860–1900 (suku t⁵ ×10), 1900–1920
+// (suku t⁴ hilang), dan 1986–2005 (suku t⁴ ×10). Akibatnya ΔT 1800–1860 bernilai hingga −70.000 detik, sehingga awal
+// bulan Hijriah 1246–1276 H bergeser. Di luar rentang itu nilainya sama dengan versi Dart.
+func deltaTPolynomialKoreksi(jd float64) (dY, dltT float64) {
+	dY, dltT = deltaTPolynomial(jd)
+	if dY > 1800 && dY <= 1860 {
+		t := dY - 1800
+		dltT = 13.72 -
+			0.332447*t +
+			0.0068612*math.Pow(t, 2) +
+			0.0041116*math.Pow(t, 3) -
+			0.00037436*math.Pow(t, 4) +
+			0.0000121272*math.Pow(t, 5) -
+			0.0000001699*math.Pow(t, 6) +
+			0.000000000875*math.Pow(t, 7)
+	} else if dY > 1860 && dY <= 1900 {
+		t := dY - 1860
+		dltT = 7.62 + 0.5737*t - 0.251754*math.Pow(t, 2) + 0.01680668*math.Pow(t, 3) -
+			0.0004473624*math.Pow(t, 4) + math.Pow(t, 5)/233174
+	} else if dY > 1900 && dY <= 1920 {
+		t := dY - 1900
+		dltT = -2.79 + 1.494119*t - 0.0598939*math.Pow(t, 2) + 0.0061966*math.Pow(t, 3) - 0.000197*math.Pow(t, 4)
+	} else if dY > 1986 && dY <= 2005 {
+		t := dY - 2000
+		dltT = 63.86 + 0.3345*t - 0.060374*math.Pow(t, 2) + 0.0017275*math.Pow(t, 3) + 0.000651814*math.Pow(t, 4) +
+			0.00002373599*math.Pow(t, 5)
+	}
+	return dY, dltT
+}
+
+// dynamicalTimeIersFirst / dynamicalTimeIersTable: ΔT (detik) awal tahun 1973–2027 dari IERS/USNO (2027: prediksi
+// IERS Bulletin A).
+const dynamicalTimeIersFirst = 1973
+
+var dynamicalTimeIersTable = [...]float64{
+	43.37, 44.49, 45.48, 46.46, 47.52, 48.53, 49.59, 50.54, 51.38, 52.17, 52.96, 53.79, 54.34, 54.87, 55.32, 55.82,
+	56.3, 56.86, 57.57, 58.31, 59.12, 59.98, 60.78, 61.63, 62.29, 62.97, 63.47, 63.83, 64.09, 64.3, 64.47, 64.57,
+	64.69, 64.85, 65.15, 65.46, 65.78, 66.07, 66.32, 66.6, 66.91, 67.28, 67.64, 68.1, 68.59, 68.97, 69.22, 69.36,
+	69.36, 69.29, 69.2, 69.18, 69.2, 69.2, 69.2,
+}
+
+const (
+	dynamicalTimeIersLast = dynamicalTimeIersFirst + len(dynamicalTimeIersTable) - 1
+	// dynamicalTimeIersBlendEnd: setelah tabel, selisih terhadap polinom diperkecil bertahap sampai tahun ini agar
+	// tidak melompat.
+	dynamicalTimeIersBlendEnd = 2050
+)
+
+// dynamicalTimeIers: interpolasi linear tabel IERS.
+func dynamicalTimeIers(dY float64) float64 {
+	tbl := dynamicalTimeIersTable
+	i := min(int(math.Floor(dY-dynamicalTimeIersFirst)), len(tbl)-2)
+	f := dY - dynamicalTimeIersFirst - float64(i)
+	return tbl[i] + (tbl[i+1]-tbl[i])*f
+}
+
+// dynamicalTimeTidal: koreksi percepatan pasang-surut yang dipakai DeltaT di luar 1955–2005.
+func dynamicalTimeTidal(dY float64) float64 {
+	if dY < 1955 || dY > 2005 {
+		diff := dY - 1955
+		return -0.000012932 * (diff * diff)
+	}
+	return 0
+}
+
+// deltaTKoreksi: ΔT model koreksi; withTidal = sertakan koreksi pasang-surut (seperti DeltaT, bukan DeltaT2).
+func deltaTKoreksi(jd float64, withTidal bool) float64 {
+	dY, dltT := deltaTPolynomialKoreksi(jd)
+	last := float64(dynamicalTimeIersLast)
+	if dY >= dynamicalTimeIersFirst && dY <= last {
+		return dynamicalTimeIers(dY)
+	}
+	tidal := func(y float64) float64 {
+		if withTidal {
+			return dynamicalTimeTidal(y)
+		}
+		return 0
+	}
+	model := dltT + tidal(dY)
+	if dY > last && dY < dynamicalTimeIersBlendEnd {
+		modelAtLast := 67.62 + 0.3645*(last-2015) + 0.0039755*math.Pow(last-2015, 2) + tidal(last)
+		gap := dynamicalTimeIersTable[len(dynamicalTimeIersTable)-1] - modelAtLast
+		return model + gap*(1-(dY-last)/(dynamicalTimeIersBlendEnd-last))
+	}
+	return model
 }

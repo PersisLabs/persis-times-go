@@ -54,6 +54,28 @@ menghasilkan output yang sama persis, baris per baris, dengan contoh di port Typ
 | `solar` | gerhana Matahari | 511 |
 | `extras` | kriteria visibilitas, Kastner, Vincenty, hari raya, fase Bulan | 1.023 |
 
+### Opsi koreksi (opt-in)
+
+Beberapa perilaku Dart 1.0.47 menyimpang dari rujukan ([#4](https://github.com/PersisLabs/persis-times-go/issues/4),
+dari [falak-libs#21](https://github.com/PersisLabs/falak-libs/issues/21) dan
+[#22](https://github.com/PersisLabs/falak-libs/issues/22)). Bawaannya dibiarkan identik dengan aplikasi PERSIS TIMES
+(fixture paritas tidak berubah); koreksinya bisa dipilih:
+
+```go
+// ΔT dengan koefisien NASA yang benar + observasi IERS. Berlaku untuk seluruh paket (kalender, hisab, gerhana) dan
+// global untuk proses. Memperbaiki panjang bulan tidak wajar di 1246–1276 H.
+persistimes.DynamicalTimeSetModel(persistimes.DeltaTModelKoreksi)
+
+persistimes.PrayerMethodIslamicSocietyNorthAmerica15 // ISNA −15°/−15° (entri bawaan tetap −18°/−18°)
+
+var ak persistimes.ArahKiblat
+ak.JarakQiblatSphericalRataRata(106.8456, -6.2088, persistimes.ArahKiblatRRataRataKm) // R rata-rata 6.371,0088 km
+
+// HisabAwalBulanService.HitungDengan(..., koreksiTrue true): LongitudeTrue/LatitudeTrue Bulan bernilai geometris
+// ArahKiblat.RashdulQiblatBulanDengan(tahun, tmZn, true) dan
+// QiblaService.GetRashdulBulanRangeDengan(..., true): rashdul Bulan pada kulminasi atas (bawaan: bawah)
+```
+
 ## Konvensi
 
 - Satu paket `persistimes` (biasanya diimpor sebagai `pt`). Nama tipe **sama dengan versi Dart/TypeScript**

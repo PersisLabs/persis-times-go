@@ -103,12 +103,19 @@ func (qs *QiblaService) GetAntipodaRange(tahunAwal, tahunAkhir int, tmZn float64
 
 // RASHDUL QIBLAT DENGAN BULAN PER-RANGE
 
-// GetRashdulBulanRange: rashdul kiblat Bulan per tahun dalam rentang.
+// GetRashdulBulanRange: rashdul kiblat Bulan per tahun dalam rentang (identik dengan Dart).
 func (qs *QiblaService) GetRashdulBulanRange(tahunAwal, tahunAkhir int, tmZn float64) QiblaMoonYearlyResult {
+	return qs.GetRashdulBulanRangeDengan(tahunAwal, tahunAkhir, tmZn, false)
+}
+
+// GetRashdulBulanRangeDengan: seperti GetRashdulBulanRange; koreksi true = kulminasi atas (lihat
+// ArahKiblat.RashdulQiblatBulanDengan), false = identik dengan Dart.
+func (qs *QiblaService) GetRashdulBulanRangeDengan(tahunAwal, tahunAkhir int, tmZn float64,
+	koreksi bool) QiblaMoonYearlyResult {
 	results := []QiblaMoonYearlyEvent{}
 
 	for tahun := tahunAwal; tahun <= tahunAkhir; tahun++ {
-		events := qs.aq.RashdulQiblatBulan(tahun, tmZn)
+		events := qs.aq.RashdulQiblatBulanDengan(tahun, tmZn, koreksi)
 
 		results = append(results, QiblaMoonYearlyEvent{Tahun: tahun, Events: events})
 	}

@@ -8,9 +8,17 @@ import "math"
 type HisabAwalBulanService struct{}
 
 // Hitung: hisab awal bulan Hijriah blnH/thnH di lokasi pengamat. tbhHari: tambahan hari dari JD ijtimak sebelum
-// mencari ghurub. optKriteria tidak dipakai (sama dengan Dart).
-func (HisabAwalBulanService) Hitung(blnH, thnH int, gLon, gLat, tmZn, elev, pres, temp float64, tbhHari,
+// mencari ghurub. optKriteria tidak dipakai (sama dengan Dart). Identik dengan Dart; lihat HitungDengan.
+func (h HisabAwalBulanService) Hitung(blnH, thnH int, gLon, gLat, tmZn, elev, pres, temp float64, tbhHari,
 	optKriteria int) HisabAwalBulanResult {
+	return h.HitungDengan(blnH, thnH, gLon, gLat, tmZn, elev, pres, temp, tbhHari, optKriteria, false)
+}
+
+// HitungDengan: seperti Hitung, dengan opsi koreksi. koreksiTrue true = MoonGeo.LongitudeTrue/LatitudeTrue berisi
+// nilai geometris (tanpa nutasi Δψ/aberasi), sesuai Meeus bab 47. false = identik dengan Dart, yang mengisinya dengan
+// nilai apparent.
+func (HisabAwalBulanService) HitungDengan(blnH, thnH int, gLon, gLat, tmZn, elev, pres, temp float64, tbhHari,
+	optKriteria int, koreksiTrue bool) HisabAwalBulanResult {
 	// CATATAN: parameter optKriteria tidak dipakai di Dart (kode awalBulanJD dikomentari).
 	_ = optKriteria
 	var mo MoonFunction
@@ -97,9 +105,14 @@ func (HisabAwalBulanService) Hitung(blnH, thnH int, gLon, gLat, tmZn, elev, pres
 	// Data Bulan Geosentris
 	// CATATAN: opsi "true"/"apparent" (huruf kecil) tidak cocok dengan "True"/"Appa" di MoonLongitude/MoonLatitude,
 	// sehingga longitudeTrue & latitudeTrue sebenarnya bernilai apparent (cabang default) — sama dengan Dart.
-	moonGeocentricLongitudeTrue := ml.MoonGeocentricLongitude(sunsetJD, deltaT, "true")
+	// Opsi koreksiTrue memakai "True" agar nilainya geometris.
+	optTrue := "true"
+	if koreksiTrue {
+		optTrue = "True"
+	}
+	moonGeocentricLongitudeTrue := ml.MoonGeocentricLongitude(sunsetJD, deltaT, optTrue)
 	moonGeocentricLongitudeApparent := ml.MoonGeocentricLongitude(sunsetJD, deltaT, "apparent")
-	moonGeocentricLatitudeTrue := mb.MoonGeocentricLatitude(sunsetJD, deltaT, "true")
+	moonGeocentricLatitudeTrue := mb.MoonGeocentricLatitude(sunsetJD, deltaT, optTrue)
 	moonGeocentricLatitudeApparent := mb.MoonGeocentricLatitude(sunsetJD, deltaT, "apparent")
 
 	moonGeocentricRightAscension := mo.MoonGeocentricRightAscension(sunsetJD, deltaT)

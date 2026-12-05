@@ -32,6 +32,11 @@ var (
 		Name: "Egyptian General Authority of Survey", HmSubuh: -19.5, HmIsya: -17.5}
 	PrayerMethodIslamicSocietyNorthAmerica = PrayerMethod{
 		Name: "Islamic Society of North America", HmSubuh: -18.0, HmIsya: -18.0}
+	// PrayerMethodIslamicSocietyNorthAmerica15: ISNA dengan sudut ketetapannya, Subuh −15° dan Isya −15° (juga
+	// dipakai praytimes.org dan Adhan). Opsi koreksi: tidak termasuk PrayerMethodPredefined, entri
+	// PrayerMethodIslamicSocietyNorthAmerica (−18°/−18°) dipertahankan agar identik dengan Dart.
+	PrayerMethodIslamicSocietyNorthAmerica15 = PrayerMethod{
+		Name: "Islamic Society of North America (15°)", HmSubuh: -15.0, HmIsya: -15.0}
 	PrayerMethodMuslimWorldLeague               = PrayerMethod{Name: "Muslim World League", HmSubuh: -18.0, HmIsya: -17.0}
 	PrayerMethodUniversityIslamicScienceKarachi = PrayerMethod{
 		Name: "University of Islamic Science, Karachi", HmSubuh: -18.0, HmIsya: -18.0}

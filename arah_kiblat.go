@@ -1,9 +1,14 @@
 package persistimes
 
 import (
+	"cmp"
 	"math"
+	"slices"
 	"strings"
 )
+
+// ArahKiblatRRataRataKm: jari-jari rata-rata Bumi (km), IUGG R₁.
+const ArahKiblatRRataRataKm = 6371.0088
 
 // ArahKiblat: port ArahKiblat (persis_times/lib/src/core/qibla/arah_kiblat.dart). Arah & jarak kiblat (bola, koreksi
 // elipsoid, Vincenty), bayangan kiblat harian, rashdul kiblat (Matahari & Bulan) dan antipoda Ka'bah. Nilai nol siap
@@ -151,6 +156,13 @@ func (ak *ArahKiblat) JarakQiblatSpherical(gLon, gLat float64) float64 {
 
 	s := (6378.137 * d) / 57.2957795
 	return s
+}
+
+// JarakQiblatSphericalRataRata: opsi koreksi, jarak ke Ka'bah (km) di bola dengan jari-jari radiusKm (default TS:
+// ArahKiblatRRataRataKm, IUGG 6.371,0088 km). JarakQiblatSpherical memakai jari-jari ekuator 6.378,137 km sehingga
+// ±0,1% lebih panjang.
+func (ak *ArahKiblat) JarakQiblatSphericalRataRata(gLon, gLat, radiusKm float64) float64 {
+	return (ak.JarakQiblatSpherical(gLon, gLat) * radiusKm) / 6378.137
 }
 
 // JarakQiblatEllipsoid: jarak ke Ka'bah (km) dengan koreksi elipsoid (metode Andoyer–Lambert).
@@ -337,8 +349,21 @@ bulanLoop:
 }
 
 // RashdulQiblatBulan: rashdul kiblat Bulan sepanjang tahun: hari-hari ketika deklinasi Bulan saat transit di Makkah
-// berselisih ≤ 0,5° dari lintang Ka'bah.
+// berselisih ≤ 0,5° dari lintang Ka'bah. Identik dengan Dart (kulminasi bawah); lihat RashdulQiblatBulanDengan.
 func (ak *ArahKiblat) RashdulQiblatBulan(tahun int, tmZn float64) []QiblaEventResult {
+	return ak.RashdulQiblatBulanDengan(tahun, tmZn, false)
+}
+
+// RashdulQiblatBulanDengan: rashdul kiblat Bulan: Bulan berkulminasi di Makkah dengan deklinasi ≤ 0,5° dari lintang
+// Ka'bah.
+//
+// koreksi false (identik dengan Dart): jdTransit kurang 0,5 hari, sehingga waktu dan deklinasi diambil 12 jam terlalu
+// awal (sudut waktu Bulan di Makkah ±180°, kulminasi bawah). koreksi true mencari kulminasi atas langsung dari sudut
+// waktu Bulan (iterasi Newton), satu kejadian per kulminasi dalam tahun itu.
+func (ak *ArahKiblat) RashdulQiblatBulanDengan(tahun int, tmZn float64, koreksi bool) []QiblaEventResult {
+	if koreksi {
+		return ak.rashdulQiblatBulanKoreksi(tahun, tmZn)
+	}
 	latK := arahKiblatDms(21.0, 25.0, 21.02)
 	lonK := arahKiblatDms(39.0, 49.0, 34.27)
 	tzK := 3.0
@@ -376,5 +401,41 @@ func (ak *ArahKiblat) RashdulQiblatBulan(tahun int, tmZn float64) []QiblaEventRe
 		}
 	}
 
+	return results
+}
+
+// rashdulQiblatBulanKoreksi: kulminasi atas Bulan di Makkah sepanjang tahun (UT) yang deklinasinya ≤ 0,5° dari
+// lintang Ka'bah.
+func (ak *ArahKiblat) rashdulQiblatBulanKoreksi(tahun int, tmZn float64) []QiblaEventResult {
+	latK := arahKiblatDms(21.0, 25.0, 21.02)
+	lonK := arahKiblatDms(39.0, 49.0, 34.27)
+	lhaRate := 347.81 // laju rata-rata sudut waktu Bulan (°/hari)
+	lha := func(jd float64) float64 {
+		v := ak.Mn.MoonGeocentricGreenwichHourAngle(jd, ak.DynamicalTime.DeltaT(jd)) + lonK
+		return math.Mod(math.Mod(v+180, 360)+360, 360) - 180
+	}
+
+	start := ak.JulianDay.Kmjd(1, 1, float64(tahun), 0, 0)
+	end := ak.JulianDay.Kmjd(1, 1, float64(tahun+1), 0, 0)
+	results := []QiblaEventResult{}
+	// Langkah 1 hari < 1 hari Bulan (24j 50m), jadi tidak ada kulminasi yang terlewat; duplikat dibuang.
+	for jd0 := start; jd0 < end; jd0++ {
+		jd := jd0 - lha(jd0)/lhaRate
+		for range 4 {
+			jd -= lha(jd) / lhaRate
+		}
+		if jd < start || jd >= end || slices.ContainsFunc(results, func(e QiblaEventResult) bool {
+			return math.Abs(e.Jd-jd) < 0.5
+		}) {
+			continue
+		}
+		dm := ak.Mn.MoonGeocentricDeclination(jd, ak.DynamicalTime.DeltaT(jd))
+		selisih := math.Abs(dm - latK)
+		if selisih <= 0.5 {
+			jamDes := parseFloat(ak.JulianDay.Jdkm(jd, tmZn, "JAM DES"))
+			results = append(results, QiblaEventResult{Jd: jd, JamDes: jamDes, Tinggi: 90.0 - selisih, Deklinasi: dm})
+		}
+	}
+	slices.SortStableFunc(results, func(a, b QiblaEventResult) int { return cmp.Compare(a.Jd, b.Jd) })
 	return results
 }
